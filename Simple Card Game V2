@@ -1,0 +1,596 @@
+import tkinter as tk
+from tkinter import messagebox, simpledialog
+import random
+from functools import partial
+
+
+class TripleWorldDungeon:
+
+    def __init__(self, root):
+
+        self.root = root
+        self.root.title("Simple Card Game")
+        self.root.geometry("550x850")
+        self.root.configure(bg="#1a1a2e")
+
+        # Player name
+        self.player_name = simpledialog.askstring(
+            "Role Registration",
+            "Please enter your hero's name:"
+        )
+
+        if not self.player_name or self.player_name.strip() == "":
+            self.player_name = "Non"
+
+        messagebox.showinfo(
+            "Welcome",
+            f"Due to the call of cause and effect, {self.player_name} descended!"
+        )
+
+        # Difficulty
+        self.difficulty = self.select_difficulty()
+
+        self.limit_map = {
+            "Journey": 5,
+            "Normal": 10,
+            "Impossible": 15
+        }
+
+        self.max_level = self.limit_map.get(self.difficulty, 5)
+
+        # Player stats
+        self.current_level = 1
+
+        self.hero = {
+            "hp": 100,
+            "max_hp": 100,
+            "energy": 12,
+            "max_energy": 25,
+            "atk": 25
+        }
+
+        # Skill list
+        self.skills = []
+
+        # Monster database
+        self.monster_atlas = {
+
+            "level_1": [
+                "Street Thug",
+                "Goblin",
+                "Tavern Rogue",
+                "Outlaw"
+            ],
+
+            "level_2": [
+                "King of Slime",
+                "Goblin Priest",
+                "Skeleton Soldier",
+                "World Eater"
+            ],
+
+            "level_3": [
+                "Cerberus",
+                "Medusa",
+                "Minotaur",
+                "Thor",
+                "Typhon"
+            ]
+        }
+
+        self.setup_ui()
+
+        self.start_new_level()
+
+    # DIFFICULTY
+
+    def select_difficulty(self):
+
+        while True:
+
+            c = simpledialog.askstring(
+                "Difficulty Selection",
+                "Input: Journey / Normal / Impossible"
+            )
+
+            if c is None:
+                self.root.destroy()
+                exit()
+
+            if c in ["Journey", "Normal", "Impossible"]:
+                return c
+
+            messagebox.showwarning(
+                "Warning",
+                "You have to choose..."
+            )
+
+    # WORLD INFO
+
+    def get_world_info(self):
+
+        if self.current_level <= 5:
+
+            return (
+                1,
+                "[Thug Layer]",
+                self.monster_atlas["level_1"]
+            )
+
+        elif self.current_level <= 10:
+
+            return (
+                2,
+                "[Monster Layer]",
+                self.monster_atlas["level_2"]
+            )
+
+        else:
+
+            return (
+                3,
+                "[Myth Layer]",
+                self.monster_atlas["level_3"]
+            )
+
+    # BONUS SYSTEM
+
+    def trigger_bonus_round(self):
+
+        world_idx, world_name, _ = self.get_world_info()
+
+        self.log(
+            f"Win! Trigger exclusive reward for {world_name}!"
+        )
+
+        # WORLD 1
+        if world_idx == 1:
+
+            heal = random.randint(10, 20)
+            energy = random.randint(3, 8)
+
+            self.hero["hp"] = min(
+                self.hero["max_hp"],
+                self.hero["hp"] + heal
+            )
+
+            self.hero["energy"] = min(
+                self.hero["max_energy"],
+                self.hero["energy"] + energy
+            )
+
+            self.log(
+                f"Found supplies: HP +{heal}, Energy +{energy}"
+            )
+
+        # WORLD 2
+        elif world_idx == 2:
+
+            up_hp = random.randint(15, 30)
+            up_energy = random.randint(5, 10)
+            up_atk = random.randint(3, 6)
+
+            self.hero["max_hp"] += up_hp
+            self.hero["max_energy"] += up_energy
+            self.hero["atk"] += up_atk
+
+            # Full restore
+            self.hero["hp"] = self.hero["max_hp"]
+            self.hero["energy"] = self.hero["max_energy"]
+
+            self.log(
+                f"Monster core absorbed! "
+                f"Max HP +{up_hp}, "
+                f"Max Energy +{up_energy}, "
+                f"ATK +{up_atk}"
+            )
+
+        # WORLD 3
+        else:
+
+            new_skill = random.choice([
+
+                {
+                    "name": "Lightning Strike",
+                    "type": "attack",
+                    "scale": 2.8,
+                    "cost": 12
+                },
+
+                {
+                    "name": "Holy Grenade",
+                    "type": "attack",
+                    "scale": 3.5,
+                    "cost": 18
+                },
+
+                {
+                    "name": "Life Crystal",
+                    "type": "heal",
+                    "heal": 80,
+                    "cost": 10
+                }
+            ])
+
+            if not any(
+                    s["name"] == new_skill["name"]
+                    for s in self.skills):
+
+                self.skills.append(new_skill)
+
+                messagebox.showinfo(
+                    "Divine Revelation",
+                    f"{self.player_name} mastered "
+                    f"{new_skill['name']}!"
+                )
+
+            else:
+
+                self.hero["atk"] += 2
+
+                self.log(
+                    "Duplicate skill converted into ATK +2!"
+                )
+
+        self.update_display()
+
+    # NEW LEVEL
+
+    def start_new_level(self):
+
+        self.level_is_unbeatable = (
+            self.current_level > self.max_level
+        )
+
+        world_idx, world_name, monster_list = (
+            self.get_world_info()
+        )
+
+        # Hidden impossible stage
+        if self.level_is_unbeatable:
+
+            self.monster_hp = 500
+            self.monster_name = "[Force Majeure]"
+
+        else:
+
+            self.monster_hp = (
+                60 +
+                (world_idx * 30) +
+                (self.current_level * 8)
+            )
+
+            self.monster_name = random.choice(
+                monster_list
+            )
+
+        self.level_label.config(
+            text=f"{world_name} Level {self.current_level}"
+        )
+
+        self.log(
+            f"--- {self.player_name} encountered "
+            f"{self.monster_name} ---"
+        )
+
+        self.refresh_buttons()
+
+        self.update_display()
+
+    # PLAYER MOVE
+
+    def execute_move(self, move):
+
+        if self.hero["energy"] < move["cost"]:
+
+            self.log(
+                "Warning: insufficient energy!"
+            )
+
+            return
+
+        # Consume energy
+        self.hero["energy"] -= move["cost"]
+
+        move_type = move["type"]
+
+        # ATTACK
+        if move_type == "attack":
+
+            damage = int(
+                self.hero["atk"] * move["scale"]
+            )
+
+            self.monster_hp -= damage
+
+            self.log(
+                f"{self.player_name} used "
+                f"[{move['name']}] "
+                f"and dealt {damage} damage!"
+            )
+
+        # HEAL
+        elif move_type == "heal":
+
+            heal_amount = move["heal"]
+
+            self.hero["hp"] = min(
+                self.hero["max_hp"],
+                self.hero["hp"] + heal_amount
+            )
+
+            self.log(
+                f"{self.player_name} recovered "
+                f"{heal_amount} HP!"
+            )
+
+        # ENERGY RECOVERY
+        elif move_type == "recover":
+
+            recover_amount = move["recover"]
+
+            self.hero["energy"] = min(
+                self.hero["max_energy"],
+                self.hero["energy"] + recover_amount
+            )
+
+            self.log(
+                f"{self.player_name} recovered "
+                f"{recover_amount} energy!"
+            )
+
+        # WIN CHECK
+        if self.monster_hp <= 0:
+
+            messagebox.showinfo(
+                "Victory",
+                f"{self.player_name} defeated "
+                f"{self.monster_name}"
+            )
+
+            self.trigger_bonus_round()
+
+            self.current_level += 1
+
+            self.start_new_level()
+
+        else:
+
+            self.monster_turn()
+
+        self.update_display()
+
+    # MONSTER TURN
+
+    def monster_turn(self):
+
+        if self.level_is_unbeatable:
+
+            dmg = 80 + self.current_level * 5
+
+        else:
+
+            dmg = (
+                random.randint(5, 12) +
+                (self.current_level * 2)
+            )
+
+        self.hero["hp"] -= dmg
+
+        # Lower passive recovery
+        self.hero["energy"] = min(
+            self.hero["max_energy"],
+            self.hero["energy"] + 2
+        )
+
+        self.log(
+            f"{self.monster_name} attacked! "
+            f"{self.player_name} took "
+            f"{dmg} damage."
+        )
+
+        # Death check
+        if self.hero["hp"] <= 0:
+
+            messagebox.showerror(
+                "Game Over",
+                f"{self.player_name} collapsed "
+                f"at Level {self.current_level}"
+            )
+
+            self.root.destroy()
+
+    # UI
+
+    def setup_ui(self):
+
+        self.level_label = tk.Label(
+            self.root,
+            font=("Arial", 14, "bold"),
+            bg="#1a1a2e",
+            fg="#e94560"
+        )
+
+        self.level_label.pack(pady=15)
+
+        self.stats_label = tk.Label(
+            self.root,
+            font=("Consolas", 12),
+            bg="#16213e",
+            fg="#ffffff",
+            padx=10,
+            pady=10
+        )
+
+        self.stats_label.pack(
+            fill="x",
+            padx=20
+        )
+
+        self.log_text = tk.Text(
+            self.root,
+            height=12,
+            width=60,
+            state='disabled',
+            bg="#0f3460",
+            fg="#ffffff"
+        )
+
+        self.log_text.pack(pady=15)
+
+        self.btn_frame = tk.Frame(
+            self.root,
+            bg="#1a1a2e"
+        )
+
+        self.btn_frame.pack(pady=10)
+
+    # BUTTONS
+
+    def refresh_buttons(self):
+
+        for w in self.btn_frame.winfo_children():
+            w.destroy()
+
+        base_moves = [
+
+            {
+                "name": "Heavy Blow",
+                "type": "attack",
+                "scale": 1.0,
+                "cost": 2
+            },
+
+            {
+                "name": "Power Slash",
+                "type": "attack",
+                "scale": 1.6,
+                "cost": 6
+            },
+
+            {
+                "name": "Healing Potion",
+                "type": "heal",
+                "heal": 35,
+                "cost": 4
+            },
+
+            {
+                "name": "Meditation",
+                "type": "recover",
+                "recover": 6,
+                "cost": 0
+            }
+        ]
+
+        # Base skills
+        for m in base_moves:
+
+            display_text = self.get_skill_text(m)
+
+            tk.Button(
+                self.btn_frame,
+                text=display_text,
+                width=22,
+                bg="#ecf0f1",
+                command=partial(
+                    self.execute_move,
+                    m
+                )
+            ).pack(pady=4)
+
+        # Reward skills
+        if self.skills:
+
+            tk.Label(
+                self.btn_frame,
+                text="--- Reward Skills ---",
+                fg="#f1c40f",
+                bg="#1a1a2e"
+            ).pack(pady=5)
+
+            for s in self.skills:
+
+                display_text = self.get_skill_text(s)
+
+                tk.Button(
+                    self.btn_frame,
+                    text=display_text,
+                    width=22,
+                    bg="#e94560",
+                    fg="white",
+                    command=partial(
+                        self.execute_move,
+                        s
+                    )
+                ).pack(pady=4)
+
+    # SKILL TEXT
+
+    def get_skill_text(self, skill):
+
+        if skill["type"] == "attack":
+
+            return (
+                f"{skill['name']}\n"
+                f"ATK x{skill['scale']} "
+                f"Cost:{skill['cost']}"
+            )
+
+        elif skill["type"] == "heal":
+
+            return (
+                f"{skill['name']}\n"
+                f"Heal:{skill['heal']} "
+                f"Cost:{skill['cost']}"
+            )
+
+        elif skill["type"] == "recover":
+
+            return (
+                f"{skill['name']}\n"
+                f"Recover:{skill['recover']} "
+                f"Cost:{skill['cost']}"
+            )
+
+    # DISPLAY
+
+    def update_display(self):
+
+        status = (
+            f"[Hero: {self.player_name}] "
+            f"HP: {self.hero['hp']}/{self.hero['max_hp']} | "
+            f"Energy: {self.hero['energy']}/{self.hero['max_energy']} | "
+            f"ATK: {self.hero['atk']}\n"
+            f"[Enemy HP] {self.monster_hp}"
+        )
+
+        self.stats_label.config(
+            text=status
+        )
+
+    # LOG
+
+    def log(self, msg):
+
+        self.log_text.config(state='normal')
+
+        self.log_text.insert(
+            'end',
+            f"> {msg}\n"
+        )
+
+        self.log_text.see('end')
+
+        self.log_text.config(state='disabled')
+
+
+# MAIN
+
+if __name__ == "__main__":
+
+    root = tk.Tk()
+
+    app = TripleWorldDungeon(root)
+
+    root.mainloop()
